@@ -24,13 +24,6 @@ public class StickerPowerStateData(PoweredStickerData power, StickerStateData st
 {
     public PoweredStickerData power = power;
     public StickerStateData sticker = sticker;
-
-    protected internal virtual void Write(BinaryWriter writer)
-    {
-    }
-    protected internal virtual void Read(BinaryReader reader)
-    {
-    }
 }
 [Serializable]
 public class StickerPowerBurningStateData(PoweredStickerData power, StickerStateData sticker, float timer) : StickerPowerStateData(power, sticker)
@@ -55,17 +48,6 @@ public class StickerPowerBurningStateData(PoweredStickerData power, StickerState
             StickerManager.Instance.applyStickers = true;
         }
     }
-
-    protected internal override void Write(BinaryWriter writer)
-    {
-        base.Write(writer);
-        writer.Write(timer);
-    }
-    protected internal override void Read(BinaryReader reader)
-    {
-        base.Read(reader);
-        timer = reader.ReadSingle();
-    }
 }
 [Serializable]
 public class StickerPowerDecayingStateData(PoweredStickerData power, StickerStateData sticker) : StickerPowerStateData(power, sticker)
@@ -83,17 +65,6 @@ public class StickerPowerDecayingStateData(PoweredStickerData power, StickerStat
             StickerManager.Instance.appliedStickerRemainingNotebooks[slot] = 0;
         }
     }
-
-    protected internal override void Write(BinaryWriter writer)
-    {
-        base.Write(writer);
-        writer.Write(notebooksCollected);
-    }
-    protected internal override void Read(BinaryReader reader)
-    {
-        base.Read(reader);
-        notebooksCollected = reader.ReadInt32();
-    }
 }
 /// <summary>
 /// The base of a sticker power, you won't be using this that much.
@@ -108,6 +79,15 @@ public abstract class PoweredStickerData(StickerPower power)
     public abstract bool IsValid(ExtendedStickerData data);
     public virtual string GetName() => string.Format(" ({0})", LocalizationManager.Instance.GetLocalizedText($"StickerPower_{EnumExtensions.GetExtendedName<StickerPower>((int)stickerPower)}"));
     public virtual StickerPowerStateData CreateStateData(StickerStateData sticker) => new(this, sticker);
+
+    protected internal virtual void Write(BinaryWriter writer, StickerPowerStateData data)
+    {
+    }
+    protected internal virtual StickerPowerStateData Read(BinaryReader reader)
+    {
+        var data = new StickerPowerStateData(this, null);
+        return data;
+    }
 }
 [Serializable]
 public class NothingPowerStickerData() : PoweredStickerData(StickerPower.NoPower)
@@ -134,12 +114,35 @@ public class BurningPowerStickerData() : SimplePowerStickerData()
     public override StickerPowerStateData CreateStateData(StickerStateData sticker) => new StickerPowerBurningStateData(this, sticker, UnityEngine.Random.Range(80, 120));
     public override bool IsValid(ExtendedStickerData data) => base.IsValid(data) && !data.sticker.GetMeta().flags.HasFlag(StickerFlags.IsBonus)
         && !data.sticker.GetMeta().tags.Contains("stickerpowers_burnless"); // From the previous math part, Signal Boost sticker slows the game with a high sticker value.
+
+    protected internal override void Write(BinaryWriter writer, StickerPowerStateData data)
+    {
+        var burning = (StickerPowerBurningStateData)data;
+        writer.Write(burning.timer);
+    }
+    protected internal override StickerPowerStateData Read(BinaryReader reader)
+    {
+        var data = new StickerPowerBurningStateData(this, null, reader.ReadSingle());
+        return data;
+    }
 }
 [Serializable]
 public class DecayingPowerStickerData() : SimplePowerStickerData()
 {
     public override StickerPowerStateData CreateStateData(StickerStateData sticker) => new StickerPowerDecayingStateData(this, sticker);
     public override bool IsValid(ExtendedStickerData data) => base.IsValid(data) && !data.sticker.GetMeta().flags.HasFlag(StickerFlags.IsBonus) && BaseGameManager.Instance?.GameMode != GameMode.Endless;
+
+    protected internal override void Write(BinaryWriter writer, StickerPowerStateData data)
+    {
+        var decay = (StickerPowerDecayingStateData)data;
+        writer.Write(decay.notebooksCollected);
+    }
+    protected internal override StickerPowerStateData Read(BinaryReader reader)
+    {
+        var data = new StickerPowerDecayingStateData(this, null);
+        data.notebooksCollected = reader.ReadInt32();
+        return data;
+    }
 }
 
 internal class StickerPowerShowcaseManager : MonoBehaviour

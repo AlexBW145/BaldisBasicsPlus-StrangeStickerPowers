@@ -21,7 +21,7 @@ public class StickerRarityPlugin : BaseUnityPlugin
     public const string 
         PLUGIN_GUID = "alexbw145.bbplus.stickerpowers",
         PLUGIN_NAME = "Strange New Sticker Powers",
-        PLUGIN_VERSION = "1.0.0.1";
+        PLUGIN_VERSION = "1.0.1.0";
     internal static new ManualLogSource Logger;
     private static readonly AssetManager assets = new AssetManager();
     internal static StickerRarityPlugin Instance { get; private set; }
@@ -251,49 +251,55 @@ internal class StickerPowerSave(PluginInfo info) : ModdedSaveGameIOBinary
             UpdateActiveCache();
     }
 
+    private List<StickerPowerStateData> powers = new List<StickerPowerStateData>();
+    private StickerPowerStateData[] appliedPowers = new StickerPowerStateData[4];
+    private void UpdateFromSticker()
+    {
+        powers.Clear();
+        for (int i = 0; i < StickerManager.Instance.stickerInventory.Count; i++)
+            powers.Add(stickerInventory[Singleton<StickerManager>.Instance.stickerInventory[i]]);
+        for (int j = 0; j < activeStickerData.Length; j++)
+            appliedPowers[j] = activeStickerData[j];
+    }
     public override void Load(BinaryReader reader)
     {
+        byte b = reader.ReadByte();
         var stickermetastorage = StickerMetaStorage.Instance;
-        List<StickerPowerStateData> powers = new List<StickerPowerStateData>();
-        for (int i = 0; i < reader.ReadInt32(); i++)
+        
+        var count = reader.ReadInt32();
+        for (int i = 0; i < count; i++)
         {
             StickerPower? powerEnum;
             EnumExtensions.GetFromExtendedNameSafe(reader.ReadString(), out powerEnum);
             StickerPowerMetaData data = StickerPowerMetaStorage.Instance.Get(powerEnum.Value);
-            PoweredStickerData state = data.value;
-            var power = state.CreateStateData(StickerManager.Instance.stickerInventory[i]);
-            power.Read(reader);
-            powers.Add(power);
+            powers.Add(data.value.Read(reader));
         }
-        for (int i = 0; i < powers.Count; i++)
-            stickerInventory.Add(StickerManager.Instance.stickerInventory[i], powers[i]);
-        for (int i = 0; i < reader.ReadInt32(); i++)
+        
+        count = reader.ReadInt32();
+        for (int i = 0; i < count; i++)
         {
             StickerPower? powerEnum;
             EnumExtensions.GetFromExtendedNameSafe(reader.ReadString(), out powerEnum);
             StickerPowerMetaData data = StickerPowerMetaStorage.Instance.Get(powerEnum.Value);
-            PoweredStickerData state = data.value;
-            var power = state.CreateStateData(StickerManager.Instance.activeStickerData[i]);
-            power.Read(reader);
-            activeStickerData[i] = power;
+            appliedPowers[i] = data.value.Read(reader);
         }
     }
     public override void Save(BinaryWriter writer)
     {
-        List<StickerPowerStateData> powers = new List<StickerPowerStateData>();
-        for (int i = 0; i < StickerManager.Instance.stickerInventory.Count; i++)
-            powers.Add(stickerInventory[StickerManager.Instance.stickerInventory[i]]);
+        writer.Write((byte)1);
+        if (CoreGameManager.Instance?.SaveEnabled == true)
+            UpdateFromSticker();
         writer.Write(powers.Count);
         for (int i = 0; i < powers.Count; i++)
         {
             writer.Write(powers[i].power.stickerPower.ToStringExtended());
-            powers[i].Write(writer);
+            powers[i].power.Write(writer, powers[i]);
         }
-        writer.Write(activeStickerData.Length);
-        for (int i = 0; i < activeStickerData.Length; i++)
+        writer.Write(appliedPowers.Length);
+        for (int i = 0; i < appliedPowers.Length; i++)
         {
-            writer.Write(activeStickerData[i].power.stickerPower.ToStringExtended());
-            activeStickerData[i].Write(writer);
+            writer.Write(appliedPowers[i].power.stickerPower.ToStringExtended());
+            appliedPowers[i].power.Write(writer, appliedPowers[i]);
         }
     }
 
@@ -309,8 +315,27 @@ internal class StickerPowerSave(PluginInfo info) : ModdedSaveGameIOBinary
     {
         if (!isFromSavedGame)
             Reset();
-        tracker = new List<StickerStateData>();
-        appliedTracker = new StickerStateData[4];
+        else
+        {
+            for (int i = 0; i < powers.Count; i++)
+            {
+                var power = powers[i];
+                power.sticker = StickerManager.Instance.stickerInventory[i];
+                stickerInventory.Add(StickerManager.Instance.stickerInventory[i], power);
+            }
+            for (int i = 0; i < appliedPowers.Length; i++)
+            {
+                var power = appliedPowers[i];
+                power.sticker = StickerManager.Instance.activeStickerData[i];
+                activeStickerData[i] = power;
+            }
+        }
+        powers = new List<StickerPowerStateData>();
+        appliedPowers = new StickerPowerStateData[4];
+        tracker = new List<StickerStateData>(StickerManager.Instance.stickerInventory);
+        appliedTracker = StickerManager.Instance.activeStickerData.ToArray<StickerStateData>();
+        UpdateCache();
+        UpdateActiveCache();
         StickerManager.Instance.OnStickerApplied += StickersUpdated;
     }
 }
