@@ -23,7 +23,7 @@ internal static class StickerRarityPatches
         var state = data.GetMeta().value;
         if (!StickerPowerSave.Instance.stickerInventory.ContainsKey(data))
         {
-            var power = StickerPowerMetaStorage.Instance.Get(state.GetStickerPowerByChance()).value;
+            var power = StickerPowerMetaStorage.Instance.Get(state.GetStickerPowerByWeightedSelection()).value;
             StickerPowerSave.Instance.tracker.Add(data);
             StickerPowerSave.Instance.stickerInventory.Add(data, power.CreateStateData(data));
             if (animation)

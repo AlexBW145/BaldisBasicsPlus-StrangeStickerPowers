@@ -21,11 +21,13 @@ public class StickerRarityPlugin : BaseUnityPlugin
     public const string 
         PLUGIN_GUID = "alexbw145.bbplus.stickerpowers",
         PLUGIN_NAME = "Strange New Sticker Powers",
-        PLUGIN_VERSION = "1.0.1.0";
+        PLUGIN_VERSION = "1.0.2.0";
     internal static new ManualLogSource Logger;
     private static readonly AssetManager assets = new AssetManager();
     internal static StickerRarityPlugin Instance { get; private set; }
     internal StickerPowerMetaStorage meta;
+
+    internal static readonly WeightedStickerPower NonePowerWeighted = new WeightedStickerPower();
 
     private void Awake()
     {
@@ -79,11 +81,11 @@ public class StickerRarityPlugin : BaseUnityPlugin
         StickerScreenController stickerController = Resources.FindObjectsOfTypeAll<StickerScreenController>().Last(x => x.GetInstanceID() >= 0);
         var baseMaterial = stickerController.inventoryStickerPrefab.image.material;
         NothingPowerStickerData.defaultMaterial = baseMaterial;
-        new StickerPowerBuilder<NothingPowerStickerData>(Info)
+        NonePowerWeighted.selection = new StickerPowerBuilder<NothingPowerStickerData>(Info)
             .SetEnum(StickerPower.NoPower)
             .SetMaterial(baseMaterial)
             .MarkVisualAsNotAnimated()
-            .Build();
+            .Build().stickerPower;
         var shader = assets.Get<Shader>("CustomShader");
         StickerPowerSave.Instance.Reset();
         StickerMetaStorage.Instance.Get(Sticker.InventorySlot).tags.Add("stickerpowers_powerless");
@@ -97,11 +99,11 @@ public class StickerRarityPlugin : BaseUnityPlugin
         foilMaterial.SetVector("_Tiling", Vector2.one * 0.25f);
         //foilMaterial.SetTextureScale("_DetailTex", Vector2.one * 64f);
         //foilMaterial.SetFloat("_Strength", 1f);
-        new StickerPowerBuilder<SimplePowerStickerData>(Info)
+        var foil = new StickerPowerBuilder<SimplePowerStickerData>(Info)
             .SetEnum(StickerPower.Foil)
             .SetMaterial(foilMaterial)
             .Build();
-        StickerPower.Foil.ApplyChance(0.0235f);
+        //StickerPower.Foil.ApplyChance(0.0235f);
 
         yield return "Creating Sticker Flair - Holographic";
         var holoMaterial = Instantiate(baseMaterial);
@@ -111,11 +113,11 @@ public class StickerRarityPlugin : BaseUnityPlugin
         holoMaterial.SetVector("_Tiling", Vector2.one * 0.5f);
         //holoMaterial.SetTextureScale("_DetailTex", Vector2.one * 64f);
         //holoMaterial.SetFloat("_Strength", 1f);
-        new StickerPowerBuilder<SimplePowerStickerData>(Info)
+        var holo = new StickerPowerBuilder<SimplePowerStickerData>(Info)
             .SetEnum(StickerPower.Holographic)
             .SetMaterial(holoMaterial)
             .Build();
-        StickerPower.Holographic.ApplyChance(0.0025f);
+        //StickerPower.Holographic.ApplyChance(0.0025f);
 
         yield return "Creating Sticker Flair - Shiny";
         var shinyMaterial = Instantiate(baseMaterial);
@@ -123,11 +125,11 @@ public class StickerRarityPlugin : BaseUnityPlugin
         shinyMaterial.shader = shader;
         shinyMaterial.SetTexture("_DetailTex", assets.Get<Texture2D>("ShinyStickerTexture"));
         shinyMaterial.SetVector("_Tiling", Vector2.one * 2f);
-        new StickerPowerBuilder<SimplePowerStickerData>(Info)
+        var shiny = new StickerPowerBuilder<SimplePowerStickerData>(Info)
             .SetEnum(StickerPower.Shiny)
             .SetMaterial(shinyMaterial)
             .Build();
-        StickerPower.Shiny.ApplyChance(0.1f);
+        //StickerPower.Shiny.ApplyChance(0.1f);
 
         yield return "Creating Sticker Flair - Handmade";
         var handmadeMaterial = Instantiate(baseMaterial);
@@ -135,12 +137,12 @@ public class StickerRarityPlugin : BaseUnityPlugin
         handmadeMaterial.shader = shader;
         handmadeMaterial.SetTexture("_DetailTex", assets.Get<Texture2D>("HandmadeStickerTexture"));
         handmadeMaterial.SetVector("_Tiling", Vector2.one * 0.75f);
-        new StickerPowerBuilder<SimplePowerStickerData>(Info)
+        var handmade = new StickerPowerBuilder<SimplePowerStickerData>(Info)
             .SetEnum(StickerPower.Handmade)
             .SetMaterial(handmadeMaterial)
             .MarkVisualAsNotAnimated()
             .Build();
-        StickerPower.Handmade.ApplyChance(0.055f);
+        //StickerPower.Handmade.ApplyChance(0.055f);
 
         yield return "Creating Sticker Flair - On Fire";
         var fireMaterial = Instantiate(baseMaterial);
@@ -149,11 +151,11 @@ public class StickerRarityPlugin : BaseUnityPlugin
         fireMaterial.SetTexture("_DetailTex", assets.Get<Texture2D>("BurningStickerTexture"));
         fireMaterial.SetVector("_Tiling", Vector2.one * 4f);
         fireMaterial.SetColor("_Color", new(1f, 1f, 0f));
-        new StickerPowerBuilder<BurningPowerStickerData>(Info)
+        var fire = new StickerPowerBuilder<BurningPowerStickerData>(Info)
             .SetEnum(StickerPower.Burning)
             .SetMaterial(fireMaterial)
             .Build();
-        StickerPower.Burning.ApplyChance(0.085f);
+        //StickerPower.Burning.ApplyChance(0.085f);
         StickerPowerBurningStateData.burned = AssetFinder.FindOfTypeWithName<SoundObject>("FireFueled", true);
 
         yield return "Creating Sticker Flair - Decaying";
@@ -162,12 +164,100 @@ public class StickerRarityPlugin : BaseUnityPlugin
         decayMaterial.shader = shader;
         decayMaterial.SetTexture("_DetailTex", assets.Get<Texture2D>("DecayingStickerTexture"));
         decayMaterial.SetVector("_Tiling", Vector2.one * 1f);
-        new StickerPowerBuilder<DecayingPowerStickerData>(Info)
+        var decaying = new StickerPowerBuilder<DecayingPowerStickerData>(Info)
             .SetEnum(StickerPower.Decay)
             .SetMaterial(decayMaterial)
             .MarkVisualAsNotAnimated()
             .Build();
-        StickerPower.Decay.ApplyChance(0.1f);
+        //StickerPower.Decay.ApplyChance(0.1f);
+
+        GeneratorManagement.Register(this, GenerationModType.Addend, (title, num, scene) =>
+        {
+            switch ((title,num))
+            {
+                default:
+                    scene.AddStickerPowerToSceneObject(
+                        new WeightedStickerPower()
+                        {
+                            selection = foil.stickerPower,
+                            weight = 22000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = holo.stickerPower,
+                            weight = 400
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = shiny.stickerPower,
+                            weight = 115000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = handmade.stickerPower,
+                            weight = 115000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = fire.stickerPower,
+                            weight = 90000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = decaying.stickerPower,
+                            weight = 120000
+                        });
+                    break;
+                case ("F1", 0):
+                    break;
+                case ("F2", 1):
+                    scene.AddStickerPowerToSceneObject(
+                        new WeightedStickerPower()
+                        {
+                            selection = shiny.stickerPower,
+                            weight = 115000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = handmade.stickerPower,
+                            weight = 115000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = decaying.stickerPower,
+                            weight = 120000
+                        });
+                    break;
+                case ("F3", 2):
+                    scene.AddStickerPowerToSceneObject(
+                        new WeightedStickerPower()
+                        {
+                            selection = foil.stickerPower,
+                            weight = 22000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = shiny.stickerPower,
+                            weight = 115000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = handmade.stickerPower,
+                            weight = 115000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = fire.stickerPower,
+                            weight = 90000
+                        },
+                        new WeightedStickerPower()
+                        {
+                            selection = decaying.stickerPower,
+                            weight = 120000
+                        });
+                    break;
+            }
+        });
     }
 }
 
@@ -185,7 +275,7 @@ internal class StickerPowerSave(PluginInfo info) : ModdedSaveGameIOBinary
         for (int i = 0; i < StickerManager.Instance.stickerInventory.Count; i++)
         {
             if (!tracker.Contains(StickerManager.Instance.stickerInventory[i]))
-                stickerInventory.Add(StickerManager.Instance.stickerInventory[i], StickerPowerMetaStorage.Instance.Get(StickerManager.Instance.stickerInventory[i].GetMeta().value.GetStickerPowerByChance()).value.CreateStateData(StickerManager.Instance.stickerInventory[i]));
+                stickerInventory.Add(StickerManager.Instance.stickerInventory[i], StickerPowerMetaStorage.Instance.Get(StickerManager.Instance.stickerInventory[i].GetMeta().value.GetStickerPowerByWeightedSelection()).value.CreateStateData(StickerManager.Instance.stickerInventory[i]));
         }
         tracker = new(StickerManager.Instance.stickerInventory);
         List<StickerStateData> list = new List<StickerStateData>();
@@ -201,7 +291,7 @@ internal class StickerPowerSave(PluginInfo info) : ModdedSaveGameIOBinary
         for (int i = 0; i < StickerManager.Instance.activeStickerData.Length; i++)
         {
             if (array[i] != StickerManager.Instance.activeStickerData[i])
-                activeStickerData[i] = StickerPowerMetaStorage.Instance.Get(StickerManager.Instance.activeStickerData[i].GetMeta().value.GetStickerPowerByChance()).value.CreateStateData(StickerManager.Instance.activeStickerData[i]);
+                activeStickerData[i] = StickerPowerMetaStorage.Instance.Get(StickerManager.Instance.activeStickerData[i].GetMeta().value.GetStickerPowerByWeightedSelection()).value.CreateStateData(StickerManager.Instance.activeStickerData[i]);
             appliedTracker[i] = StickerManager.Instance.activeStickerData[i];
         }
     }
@@ -342,8 +432,12 @@ internal class StickerPowerSave(PluginInfo info) : ModdedSaveGameIOBinary
 
 public static class StickerPowerExtensions
 {
+    internal static readonly Dictionary<SceneObject, List<WeightedStickerPower>> powersChance = new();
+    [Obsolete("Now instead uses weights instead of next double chance", true)]
     internal static readonly Dictionary<StickerPower, float> gambler = new();
+    [Obsolete("Now instead uses weights instead of next double chance", true)]
     public static void ApplyChance(this StickerPower power, float chance) => gambler.Add(power == StickerPower.NoPower ? throw new OperationCanceledException("StickerPower.NoPower is not considered to be for gambling...") : power, Mathf.Clamp(chance, 0f, 1f));
+    [Obsolete("Now instead uses weights instead of next double chance", true)]
     public static StickerPower GetStickerPowerByChance(this ExtendedStickerData data)
     {
         if (data.IsInvalidStickerToPowerify())
@@ -362,6 +456,21 @@ public static class StickerPowerExtensions
         }
         return StickerPower.NoPower;
     }
+    public static StickerPower GetStickerPowerByWeightedSelection(this ExtendedStickerData data)
+    {
+        if (data.IsInvalidStickerToPowerify() || !powersChance.TryGetValue(BaseGameManager.Instance.InPitstop() ? CoreGameManager.Instance.nextLevel : CoreGameManager.Instance.sceneObject, out var gambleList) || gambleList.Count == 0)
+            return StickerPower.NoPower;
+        StickerMetaStorage stickermetastorage = StickerMetaStorage.Instance;
+        StickerPowerMetaStorage stickerpowerstorage = StickerPowerMetaStorage.Instance;
+        gambleList = new(gambleList);
+        StickerRarityPlugin.NonePowerWeighted.weight = (780000 / gambleList.Count) + gambleList.Sum(x => x.weight); // Same weight as common rarity in Arcade Eternity, it's just reduced depending on the amount of existing powers present in the scene object.
+#if DEBUG
+        StickerRarityPlugin.Logger.LogInfo($"Weight of no power is {StickerRarityPlugin.NonePowerWeighted.weight}!");
+#endif
+        gambleList.Insert(0, StickerRarityPlugin.NonePowerWeighted);
+        gambleList.Shuffle();
+        return gambleList.RandomSelection<StickerPower, WeightedStickerPower>();
+    }
     public static bool IsInvalidStickerToPowerify(this ExtendedStickerData data) =>
         data.sticker == Sticker.Nothing || StickerMetaStorage.Instance.Get(data).tags.Contains("stickerpowers_powerless") || data.stickerValueCap <= 2 || data.affectsLevelGeneration || data is ExtendedGluestickData || StickerMetaStorage.Instance.Get(data).tags.Contains("gluestick");
 
@@ -371,6 +480,21 @@ public static class StickerPowerExtensions
             return StickerPowerSave.Instance.activeStickerData.First(x => x.sticker == state);
         return StickerPowerSave.Instance.stickerInventory.First(x => x.Key == state).Value;
     }*/
+
+    public static bool AddStickerPowerToSceneObject(this SceneObject me, params WeightedStickerPower[] weights)
+    {
+        try
+        {
+            if (!powersChance.ContainsKey(me))
+                powersChance.Add(me, new());
+            powersChance[me].AddRange(weights);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            throw ex;
+        }
+    }
 }
 
 public class StickerPowerMetaStorage : MetaStorage<StickerPower, StickerPowerMetaData, PoweredStickerData>
