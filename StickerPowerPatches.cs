@@ -38,7 +38,7 @@ internal static class StickerPowerPatches
                 }
             }
         }
-        __result = Mathf.Min(__result, StickerMetaStorage.Instance.Get(sticker).value.stickerValueCap);
+        __result = Mathf.Min(__result, StickerMetaStorage.Instance.Get(sticker)?.value?.stickerValueCap ?? 0);
     }
     [HarmonyPatch(typeof(StickerManager), "Update"), HarmonyPostfix]
     private static void BurningTime()
